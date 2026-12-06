@@ -1,0 +1,65 @@
+{% extends 'monitor/base.html' %}
+{% block title %}Фоновая загрузка{% endblock %}
+{% block content %}
+<div class="workflow-page">
+  <div class="workflow-heading">
+    <h1>Загрузка {{ job.pk }}</h1>
+    <p><b>{{ job.state }}</b> · {{ job.message }}</p>
+    <p>Обновите страницу для проверки прогресса. Обработка продолжится после закрытия страницы.</p>
+    {% if job.run %}
+    <p>Импорт {{ job.run.pk }}: {{ job.run.status }} · {{ job.run.progress }}</p>
+    <p>Исходных {{ job.run.raw_count }} · уникальных {{ job.run.unique_count }} · добавлено {{ job.run.added }} · обновлено {{ job.run.updated }} · пропущено {{ job.run.skipped }} · отклонено {{ job.run.rejected }}</p>
+    {% endif %}
+  </div>
+  <div class="workflow-stack">
+    {% if job.state == 'awaiting_approval' %}
+    <form class="panel workflow-form" method="post">
+      {% csrf_token %}
+      {% for p in grouped %}
+      <article class="workflow-preview">
+        <h2>{{ p.file_id }} · {{ p.name }}</h2>
+        <p>{{ p.unit }}</p>
+        <div class="workflow-field">
+          <label for="job-program-{{ p.file_id }}">Программа</label>
+          <select class="form-select" id="job-program-{{ p.file_id }}" name="program_{{ p.file_id }}" required>
+            <option value="">Выберите</option>
+            {% for program in programs %}
+            <option value="{{ program.slug }}"{% if program.slug == p.default %} selected{% endif %}>{{ program.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <details class="mt-2">
+          <summary>Сопоставление полей</summary>
+          <pre>{{ p.rules }}</pre>
+        </details>
+      </article>
+      {% endfor %}
+      <div class="form-check">
+        <input class="form-check-input" type="checkbox" id="confirm-mapping" name="confirm_mapping" value="yes" required>
+        <label class="form-check-label" for="confirm-mapping">Подтверждаю сопоставление полей и привязку показателей. Чтобы изменить программу существующего показателя, обновите её в метаданных.</label>
+      </div>
+      <div class="workflow-actions">
+        <button class="btn btn-primary" type="submit">Поставить импорт в очередь</button>
+        <a class="btn btn-outline-primary" href="{% url 'program-create' %}?job={{ job.pk }}">Создать программу и вернуться к загрузке</a>
+      </div>
+    </form>
+    {% endif %}
+
+    {% for p in job.preview %}
+    <details class="panel workflow-preview">
+      <summary>{{ p.filename }} · {{ p.count }} исходных наблюдений</summary>
+      <p class="hash">SHA256 {{ p.sha256 }}</p>
+      {% for diagnostic in p.diagnostics %}<p class="alert alert-warning">{{ diagnostic.message }}</p>{% endfor %}
+      <p><b>Методика:</b> {{ p.metadata.methodology }}</p>
+      <p><b>Организация:</b> {{ p.metadata.organization }}</p>
+      <p><b>Формы:</b> {{ p.metadata.forms }}</p>
+      <p><b>Классификаторы:</b> {{ p.metadata.classifiers }}</p>
+      <p>{{ p.metadata.comment }}</p>
+      <p>Периоды {{ p.periods }}</p>
+      <p>Состояния измерений {{ p.states }}</p>
+      <pre>{{ p.sample }}</pre>
+    </details>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}
