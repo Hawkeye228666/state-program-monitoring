@@ -3,11 +3,23 @@ from django.core.validators import URLValidator
 from .models import Program
 
 class ProgramForm(forms.ModelForm):
-    source_urls=forms.CharField(label='Ссылки на источники (по одной в строке)',widget=forms.Textarea,required=False)
+    source_urls = forms.CharField(
+        label='Ссылки на источники (по одной в строке)',
+        widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 3}),
+        required=False,
+    )
+
     class Meta:
         model=Program
         fields=['name','slug','summary','schedule']
         labels={'name':'Название','slug':'Уникальный идентификатор (латиница)','summary':'Описание','schedule':'Сведения о сроках (только подтверждённые)'}
+        widgets = {
+            'name': forms.TextInput(attrs={'class': 'form-control'}),
+            'slug': forms.TextInput(attrs={'class': 'form-control'}),
+            'summary': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
+            'schedule': forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
+        }
+
     def __init__(self,*args,**kwargs):
         super().__init__(*args,**kwargs)
         for key in ('summary','schedule'):self.fields[key].required=False

@@ -13,7 +13,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.conf import settings
 from .sdmx import parse_document, unpack_uploads, DataError, NS, MAX_XML
 from .importer import import_documents
-from .models import Observation, Program, Territory, ImportRun, SourceFile
+from .models import DimensionValue, Observation, Program, Territory, ImportRun, SourceFile
 from .queries import select_rows, chart_data
 from .catalog import MAPPING
 
@@ -146,6 +146,30 @@ class FullProjectTests(TestCase):
         p=Program.objects.get(slug='science');rows,_,_=select_rows(p,QueryDict('mode=one&indicator=44198&regions=643&dim_s_OKFS=12&periods=2014-Q1'))
         self.assertEqual(len(rows),1);self.assertEqual(rows[0].dimensions['s_OKFS'],'12')
         self.assertEqual(rows[0].raw_value,'111,1')
+    def test_dimension_option_labels_strip_only_the_matching_prefix(self):
+        periods = DimensionValue.objects.filter(dimension__indicator__file_id='44198', dimension__code='PERIOD')
+        periods.filter(code='I квартал').update(label='Вид периода / I квартал')
+        periods.filter(code='II квартал').update(label='Другой разрез / II квартал')
+        periods.filter(code='III квартал').update(label='III квартал / Вид периода / уточнение')
+
+        response = self.client.get('/explore/', {
+            'program': 'science', 'indicator': '44198', 'regions': '643',
+            'periods': '2014-Q1', 'dim_s_OKFS': '12',
+        })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['total'], 1)
+        html = response.content.decode()
+        for value, label in [
+            ('процент', 'процент'), ('I квартал', 'I квартал'),
+            ('II квартал', 'Другой разрез / II квартал'),
+            ('III квартал', 'III квартал / Вид периода / уточнение'), ('200', 'ВСЕГО'),
+        ]:
+            with self.subTest(value=value):
+                self.assertInHTML(f'<option value="{value}">{label} [{value}]</option>', html)
+        self.assertInHTML('<option value="12" selected>Федеральная собственность [12]</option>', html)
+        self.assertEqual(periods.get(code='I квартал').label, 'Вид периода / I квартал')
+
     def test_table_csv_json_chart_agreement_and_full_export(self):
         q='program=housing&mode=one&indicator=43537&regions=643&periods=2012&periods=2013'
         html=self.client.get('/explore/?'+q);self.assertEqual(html.status_code,200);self.assertEqual(html.context['total'],2)

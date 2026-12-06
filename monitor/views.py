@@ -74,8 +74,9 @@ def explore(request):
     combined={}
     for d in dims:
         entry=combined.setdefault(d.code,{'code':d.code,'name':d.name,'options':{}})
+        prefix = f'{d.name} / ' if d.name else ''
         for v in d.values.all():
-            label=d.name+' / '+v.label
+            label = v.label.removeprefix(prefix)
             if v.code in entry['options'] and entry['options'][v.code]!=label:
                 entry['options'][v.code]+=' | '+d.indicator.file_id+': '+label
             else:entry['options'][v.code]=label
